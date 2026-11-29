@@ -341,6 +341,53 @@ pub async fn delete_accounts(account_ids: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn start_antigravity_batch_delete(
+    account_ids: Vec<String>,
+) -> Result<super::codex::CodexBatchDeleteJobStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        super::codex::start_account_batch_delete_job(account_ids, true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+use modules::account::recycle_bin;
+
+#[tauri::command]
+pub async fn list_antigravity_recycled_accounts() -> Result<Vec<recycle_bin::RecycledAccount>, String> {
+    tauri::async_runtime::spawn_blocking(recycle_bin::list)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn restore_antigravity_recycled_account(recycle_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || recycle_bin::restore(&recycle_id))
+        .await
+        .map_err(|error| error.to_string())??;
+    modules::websocket::broadcast_data_changed("account_restored");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_antigravity_recycled_accounts(recycle_ids: Vec<String>, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || recycle_bin::export(&recycle_ids, &path))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn delete_antigravity_recycled_accounts(recycle_ids: Vec<String>) -> Result<(), String> {
+    for id in recycle_ids {
+        tauri::async_runtime::spawn_blocking(move || recycle_bin::delete(&id))
+            .await
+            .map_err(|error| error.to_string())??;
+        tokio::task::yield_now().await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn reorder_accounts(account_ids: Vec<String>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || modules::reorder_accounts(&account_ids))
         .await
@@ -575,11 +622,14 @@ async fn switch_account_legacy_antigravity(
 
 #[tauri::command]
 pub async fn antigravity_launch_current(runtime_target: Option<String>) -> Result<(), String> {
+    let account = tokio::task::spawn_blocking(modules::account::get_current_account)
+        .await
+        .map_err(|error| error.to_string())??;
+    let egress = match account {
+        Some(account) => modules::antigravity_proxy::launch_url(&account.id).await?,
+        None => None,
+    };
     tokio::task::spawn_blocking(move || {
-        let egress = modules::account::get_current_account()
-            .ok()
-            .flatten()
-            .and_then(|account| account.egress_proxy_url);
         if normalize_antigravity_runtime_target(runtime_target.as_deref()) == AntigravityRuntimeTarget::Legacy {
             let settings = modules::antigravity_legacy_instance::load_default_settings()?;
             let args = modules::process::parse_extra_args(&settings.extra_args);
@@ -595,6 +645,21 @@ pub async fn antigravity_launch_current(runtime_target: Option<String>) -> Resul
         }
         Ok(())
     }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn sync_antigravity_standalone_acp(account_id: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        tokio::task::spawn_blocking(move || modules::antigravity_standalone_acp::sync(&account_id))
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = account_id;
+        Err("ANTIGRAVITY_ACP_UNSUPPORTED".into())
+    }
 }
 
 /// 切换账号（完整流程：Token刷新 + 关闭程序 + 注入 + 重启）
