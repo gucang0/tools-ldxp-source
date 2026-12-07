@@ -18,6 +18,7 @@ No commercial use is authorized by this repository.
 
 ## Automation maintenance
 
+- Thin macOS builds invoke the official native dependency hook before Universal staging; packaging uses the official Tauri wrapper on both platforms, including the bundled CLI. Upstream hook and Universal merge regression tests run before compilation. Dependency caches are saved even if later packaging fails.
 - Candidates start from the exact official release tree; only allowlisted changes are applied.
 - Release-note URLs use scoped, exact-once literal replacements, independent of nearby release highlights or formatting. All other upstream content and trailing whitespace are preserved.
 - Missing, duplicated or overlapping targets fail closed and require maintenance. Runtime patches still require a clean application; unsafe fuzzy application and old-file copying are not used.

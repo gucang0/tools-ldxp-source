@@ -50,6 +50,7 @@ jobs:
       version: ${{ steps.version.outputs.value }}
       source_commit: ${{ steps.version.outputs.source_commit }}
       needs_go_sidecar: ${{ steps.layout.outputs.needs_go_sidecar }}
+      needs_cockpit_cli: ${{ steps.layout.outputs.needs_cockpit_cli }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,7 +160,7 @@ jobs:
         with:
           prefix-key: ldxp-release-v1
           shared-key: windows-x64
-          cache-on-failure: false
+          cache-on-failure: true
           cache-workspace-crates: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -210,7 +211,7 @@ jobs:
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
           if (-not (Test-Path -LiteralPath 'dist/index.html')) { throw 'Validated frontend artifact is missing dist/index.html' }
-          npx tauri build --ci --no-bundle --config src-tauri/tauri.release.conf.json
+          node scripts/tauri.cjs build --ci --no-bundle --config src-tauri/tauri.release.conf.json
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/AppData/Local/tauri
@@ -242,6 +243,7 @@ jobs:
         env:
           EXPECTED_VERSION: ${{ needs.validate.outputs.version }}
           EXPECT_LEGACY_SIDECAR: ${{ needs.validate.outputs.needs_go_sidecar }}
+          EXPECT_COCKPIT_CLI: ${{ needs.validate.outputs.needs_cockpit_cli }}
         run: |
           $ErrorActionPreference = 'Stop'
           node scripts/release/stage_release_assets.cjs --platform windows --assets-dir target/release/bundle --output-dir unsigned-assets
@@ -257,11 +259,13 @@ jobs:
           & 7z x $setup[0].FullName '-owindows-package-unpacked' -y | Out-Null
           $payloads = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-tools.exe')
           $sidecars = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-cliproxy.exe')
+          $cli = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-cli-bundled.exe')
+          if ($cli.Count -ne [int]($env:EXPECT_COCKPIT_CLI -eq 'true')) { throw 'Packaged official CLI is missing or unexpected' }
           $expectedSidecars = [int]($env:EXPECT_LEGACY_SIDECAR -eq 'true')
           if ($payloads.Count -ne 1 -or $sidecars.Count -ne $expectedSidecars) {
             throw "Expected one packaged app and $expectedSidecars legacy sidecar(s); found app=$($payloads.Count), sidecar=$($sidecars.Count)"
           }
-          foreach ($binary in (@($payloads) + @($sidecars))) {
+          foreach ($binary in (@($payloads) + @($sidecars) + @($cli))) {
             $bytes = [System.IO.File]::ReadAllBytes($binary.FullName)
             $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
             $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
@@ -290,7 +294,7 @@ jobs:
         with:
           prefix-key: ldxp-release-v1
           shared-key: macos-aarch64
-          cache-on-failure: false
+          cache-on-failure: true
           cache-workspace-crates: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -311,6 +315,7 @@ jobs:
           npm ci
           test -f dist/index.html
           node scripts/tauri.cjs build --ci --no-bundle --target aarch64-apple-darwin --config src-tauri/tauri.release.conf.json
+          node scripts/release/prepare_native_inputs.cjs aarch64-apple-darwin
       - name: Stage the Apple Silicon binary for Universal merge
         env:
           EXPECTED_VERSION: ${{ needs.validate.outputs.version }}
@@ -339,7 +344,7 @@ jobs:
         with:
           prefix-key: ldxp-release-v1
           shared-key: macos-x86_64
-          cache-on-failure: false
+          cache-on-failure: true
           cache-workspace-crates: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -360,6 +365,7 @@ jobs:
           npm ci
           test -f dist/index.html
           node scripts/tauri.cjs build --ci --no-bundle --target x86_64-apple-darwin --config src-tauri/tauri.release.conf.json
+          node scripts/release/prepare_native_inputs.cjs x86_64-apple-darwin
       - name: Stage the Intel binary for Universal merge
         env:
           EXPECTED_VERSION: ${{ needs.validate.outputs.version }}
@@ -391,7 +397,7 @@ jobs:
         with:
           prefix-key: ldxp-release-v1
           shared-key: macos-universal
-          cache-on-failure: false
+          cache-on-failure: true
           cache-workspace-crates: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -423,6 +429,7 @@ jobs:
         env:
           EXPECTED_VERSION: ${{ needs.validate.outputs.version }}
           EXPECT_LEGACY_SIDECAR: ${{ needs.validate.outputs.needs_go_sidecar }}
+          EXPECT_COCKPIT_CLI: ${{ needs.validate.outputs.needs_cockpit_cli }}
         shell: bash
         run: |
           set -euo pipefail
@@ -431,6 +438,9 @@ jobs:
           SIDECAR="${APP}/Contents/MacOS/cockpit-cliproxy"
           test -f "${BINARY}"
           lipo "${BINARY}" -verify_arch x86_64 arm64
+          if [[ "${EXPECT_COCKPIT_CLI}" == "true" ]]; then
+            lipo "${APP}/Contents/MacOS/cockpit-cli-bundled" -verify_arch x86_64 arm64
+          fi
           if [[ "${EXPECT_LEGACY_SIDECAR}" == "true" ]]; then
             test -f "${SIDECAR}"
             lipo "${SIDECAR}" -verify_arch x86_64 arm64

@@ -23,6 +23,12 @@ if (require.main === module) {
   try {
     const config = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
     const layout = inspectBuildLayout(config, file => fs.existsSync(path.join(root, file)));
+    const cliHook = path.join(root, 'scripts/cockpit-cli-bundle.cjs');
+    const needsCli = fs.existsSync(cliHook);
+    if (needsCli && typeof require(cliHook).prepareCockpitCliBundle !== 'function') {
+      throw Error('Official CLI packaging hook changed; adapt before building');
+    }
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `needs_cockpit_cli=${needsCli}\n`);
     process.stdout.write(String(layout.needsGoSidecar) + '\n');
   } catch (error) {
     console.error(error.message);

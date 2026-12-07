@@ -43,3 +43,5 @@ src-tauri/tauri.conf.json
 src-tauri/tauri.release.conf.json
 src/stores/useTopRightAdStore.ts
 src/utils/updaterReleaseNotes.ts
+scripts/release/prepare_native_inputs.cjs
+scripts/release/prepare_native_inputs.test.cjs

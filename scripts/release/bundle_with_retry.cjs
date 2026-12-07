@@ -18,7 +18,7 @@ async function bundleWithRetry(run, { sleep, log = console.log, attempts = 3 } =
 }
 
 if (require.main === module) {
-  bundleWithRetry(() => spawnSync(process.execPath, [require.resolve('@tauri-apps/cli/tauri.js'), 'bundle', ...process.argv.slice(2)], {
+  bundleWithRetry(() => spawnSync(process.execPath, [require.resolve('../tauri.cjs'), 'bundle', ...process.argv.slice(2)], {
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
   }), { sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }).catch((error) => {
     console.error(`[bundle_with_retry] ${error.message}`);
