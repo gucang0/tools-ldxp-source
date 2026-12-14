@@ -1,10 +1,10 @@
 # Upstream Baseline
 
-This customization is based on the Cockpit Tools 1.5.10 release source.
+This customization is based on the Cockpit Tools 1.6.0 release source.
 
 - Upstream repository: https://github.com/jlcodes99/cockpit-tools
-- Upstream tag: `v1.5.10`
-- Verified source commit: `14896277a77729d807ddccbb8355c5c6aced1805`
+- Upstream tag: `v1.6.0`
+- Verified source commit: `95370197197957e9166086689255cfdb30b052f7`
 - License: CC BY-NC-SA 4.0
 
 Only the top banner is disabled; other announcements, Sponsor features and
