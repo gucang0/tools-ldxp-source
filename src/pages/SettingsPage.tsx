@@ -770,7 +770,7 @@ export function useSettingsPageController() {
   const [codexRestartSpecifiedAppOnSwitch, setCodexRestartSpecifiedAppOnSwitch] = useState(false);
   const [codexLocalAccessEntryVisible, setCodexLocalAccessEntryVisible] = useState(true);
   const [codexHideRelayQuota, setCodexHideRelayQuota] = useState(false);
-  const [topRightAdVisible, setTopRightAdVisible] = useState(true);
+  const [topRightAdVisible, setTopRightAdVisible] = useState(false);
   const [antigravityDualSwitchNoRestartEnabled, setAntigravityDualSwitchNoRestartEnabled] = useState(false);
   const [autoSwitchEnabled, setAutoSwitchEnabled] = useState(false);
   const [autoSwitchWeeklyResetFirst, setAutoSwitchWeeklyResetFirst] = useState(false);
@@ -1989,7 +1989,7 @@ export function useSettingsPageController() {
       );
       setCodexLocalAccessEntryVisible(config.codex_local_access_entry_visible ?? true);
       setCodexHideRelayQuota(config.codex_hide_relay_quota ?? false);
-      setTopRightAdVisible(config.top_right_ad_visible ?? true);
+      setTopRightAdVisible(config.top_right_ad_visible ?? false);
       setAntigravityDualSwitchNoRestartEnabled(
         config.antigravity_dual_switch_no_restart_enabled ?? false
       );

@@ -22,6 +22,8 @@ scripts/release/prepare_candidate.test.cjs
 scripts/release/sync_release.cjs
 scripts/release/sync_release.test.cjs
 scripts/release/run_release_checks.cjs
+scripts/release/verify_binary_update_channel.cjs
+scripts/release/verify_binary_update_channel.test.cjs
 scripts/release/inspect_build_layout.cjs
 scripts/release/inspect_build_layout.test.cjs
 scripts/release/report_maintenance_issue.cjs
@@ -41,6 +43,8 @@ src-tauri/src/modules/announcement.rs
 src-tauri/src/modules/linux_updater.rs
 src-tauri/tauri.conf.json
 src-tauri/tauri.release.conf.json
+src/App.tsx
+src/pages/SettingsPage.tsx
 src/stores/useTopRightAdStore.ts
 src/utils/updaterReleaseNotes.ts
 scripts/release/prepare_native_inputs.cjs

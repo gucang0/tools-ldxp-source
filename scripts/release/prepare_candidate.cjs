@@ -29,6 +29,28 @@ function replaceLiterals(content, replacements, file) {
   return content;
 }
 
+// Scope edits to the promotion switch. Unrelated state and surrounding text
+// can move, and an upstream default that is already off needs no change.
+function customizePromotionView(source, file) {
+  const defaults = [
+    /(\[\s*topRightAdVisible\s*,\s*setTopRightAdVisible\s*\]\s*=\s*useState(?:<boolean>)?\(\s*)(true|false)(?=\s*\))/g,
+    /(config\.top_right_ad_visible\s*\?\?\s*)(true|false)\b/g,
+  ];
+  if (file === 'src/App.tsx') {
+    defaults.push(/(topRightAdVisibleRef\.current\s*=\s*)(true|false)\b/g,
+      /(setTopRightAdVisible\(\s*)(true|false)(?=\s*\))/g);
+  } else if (file !== 'src/pages/SettingsPage.tsx') {
+    throw Error('Unexpected promotion view: ' + file);
+  }
+  for (const pattern of defaults) {
+    if (source.match(pattern)?.length !== 1) {
+      throw Error('Top promotion default needs maintenance in ' + file + ': ' + pattern);
+    }
+    source = source.replace(pattern, '$1false');
+  }
+  return source;
+}
+
 function validateRepositoryPolicy(policy) {
   const repositories = policy.repositories || {};
   if (!policy.repositories) return { official: 'jlcodes99/cockpit-tools', release: 'gucang0/tools', source: 'gucang0/tools-ldxp-source' };
@@ -82,8 +104,15 @@ function expectedTree(root, upstream, main, version, policyOverride) {
       if (m[1] !== m[2]) throw Error('Renaming runtime files requires explicit adaptation');
       return m[1];
     });
-    const literalFiles = policy.literalReplacements || [];
-    const scope = [...changed, ...literalFiles.map(entry => entry.file)];
+    const edits = [
+      ...(policy.literalReplacements || []).map(({ file, replacements }) => ({
+        file, transform: source => replaceLiterals(source, replacements, file),
+      })),
+      ...(policy.promotionViews || []).map(file => ({
+        file, transform: source => customizePromotionView(source, file),
+      })),
+    ];
+    const scope = [...changed, ...edits.map(entry => entry.file)];
     if (scope.some(file => typeof file !== 'string' || file.includes('..') || file.includes('\\') || path.isAbsolute(file)) ||
         new Set(scope).size !== scope.length ||
         JSON.stringify([...scope].sort()) !== JSON.stringify([...policy.runtimeFiles].sort())) {
@@ -95,12 +124,12 @@ function expectedTree(root, upstream, main, version, policyOverride) {
     } catch (error) {
       throw Error(`Customization patch needs maintenance for v${version}; no candidate will be published.\n${error.message}`);
     }
-    for (const { file, replacements } of literalFiles) {
+    for (const { file, transform } of edits) {
       const entry = git(root, ['ls-tree', upstream, '--', file]);
       const mode = entry.match(/^(100644|100755) blob [0-9a-f]{40}\t/)?.[1];
       if (!mode) throw Error(`Missing regular upstream file for literal replacements: ${file}`);
       const original = git(root, ['show', `${upstream}:${file}`], { trim: false });
-      const customized = replaceLiterals(original, replacements, file);
+      const customized = transform(original);
       const replacementBlob = git(root, ['hash-object', '-w', '--stdin'], { input: customized });
       indexed(['update-index', '--add', '--cacheinfo', `${mode},${replacementBlob},${file}`]);
     }
@@ -121,4 +150,4 @@ function prepareCandidate(root, upstream, main, version, previous) {
   return git(root, ['commit-tree', tree, ...parents.flatMap(p => ['-p', p]), '-m', `ci: prepare official v${version} with top banner and updater patches`]);
 }
 
-module.exports = { git, baseline, officialVersion, replaceLiterals, validateRepositoryPolicy, expectedTree, prepareCandidate };
+module.exports = { git, baseline, officialVersion, replaceLiterals, customizePromotionView, validateRepositoryPolicy, expectedTree, prepareCandidate };

@@ -6,6 +6,10 @@
     "source": "gucang0/tools-ldxp-source"
   },
   "patch": "scripts/release/top-ad-updater.patch",
+  "promotionViews": [
+    "src/App.tsx",
+    "src/pages/SettingsPage.tsx"
+  ],
   "literalReplacements": [
     {
       "file": "src/utils/updaterReleaseNotes.ts",
@@ -22,6 +26,8 @@
     }
   ],
   "runtimeFiles": [
+    "src/App.tsx",
+    "src/pages/SettingsPage.tsx",
     "src-tauri/src/modules/config.rs",
     "src-tauri/src/lib.rs",
     "src-tauri/src/modules/linux_updater.rs",
@@ -41,6 +47,8 @@
     "scripts/release/sync_release.cjs",
     "scripts/release/sync_release.test.cjs",
     "scripts/release/run_release_checks.cjs",
+    "scripts/release/verify_binary_update_channel.cjs",
+    "scripts/release/verify_binary_update_channel.test.cjs",
     "scripts/release/inspect_build_layout.cjs",
     "scripts/release/inspect_build_layout.test.cjs",
     "scripts/release/report_maintenance_issue.cjs",
@@ -65,6 +73,7 @@
     "scripts/release/prepare_native_inputs.test.cjs"
   ],
   "tests": [
+    "scripts/release/verify_binary_update_channel.test.cjs",
     "scripts/release/inspect_build_layout.test.cjs",
     "scripts/release/report_maintenance_issue.test.cjs",
     "scripts/release/prepare_candidate.test.cjs",

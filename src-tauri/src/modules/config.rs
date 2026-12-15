@@ -570,6 +570,9 @@ pub struct UserConfig {
     /// 是否显示顶部推广位
     #[serde(default = "default_top_right_ad_visible")]
     pub top_right_ad_visible: bool,
+    /// 区分旧版保存的默认值和新版中用户主动选择的值。
+    #[serde(default)]
+    pub(crate) ldxp_top_promotion_initialized: bool,
     /// Antigravity 切号是否启用“本地落盘 + 扩展无感”且不重启
     #[serde(default = "default_antigravity_dual_switch_no_restart_enabled")]
     pub antigravity_dual_switch_no_restart_enabled: bool,
@@ -1632,6 +1635,7 @@ impl Default for UserConfig {
             codex_local_access_entry_visible: default_codex_local_access_entry_visible(),
             codex_hide_relay_quota: default_codex_hide_relay_quota(),
             top_right_ad_visible: default_top_right_ad_visible(),
+            ldxp_top_promotion_initialized: true,
             antigravity_dual_switch_no_restart_enabled:
                 default_antigravity_dual_switch_no_restart_enabled(),
             auto_switch_enabled: default_auto_switch_enabled(),
@@ -2711,6 +2715,11 @@ pub fn load_user_config() -> Result<UserConfig, String> {
             return Ok(UserConfig::default());
         }
     };
+    // 随下一次正常保存写入标记，避免仅为初始化推广开关而重写整个配置。
+    if !config.ldxp_top_promotion_initialized {
+        config.top_right_ad_visible = default_top_right_ad_visible();
+        config.ldxp_top_promotion_initialized = true;
+    }
     if !config.codex_app_native_predictions_default_on_migrated {
         config.codex_app_native_predictions_enabled = default_codex_app_native_predictions_enabled();
     }

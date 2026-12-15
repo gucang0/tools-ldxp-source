@@ -19,12 +19,29 @@ diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
 diff --git a/src-tauri/src/modules/config.rs b/src-tauri/src/modules/config.rs
 --- a/src-tauri/src/modules/config.rs
 +++ b/src-tauri/src/modules/config.rs
-@@ -1149,4 +1149,4 @@ fn default_codex_hide_relay_quota() -> bool {
+@@ -572,2 +572,5 @@ pub struct UserConfig {
+     pub top_right_ad_visible: bool,
++    /// 区分旧版保存的默认值和新版中用户主动选择的值。
++    #[serde(default)]
++    pub(crate) ldxp_top_promotion_initialized: bool,
+     /// Antigravity 切号是否启用“本地落盘 + 扩展无感”且不重启
+@@ -1297,3 +1300,3 @@ fn default_codex_hide_relay_quota() -> bool {
  fn default_top_right_ad_visible() -> bool {
 -    true
 +    false
  }
- fn default_antigravity_dual_switch_no_restart_enabled() -> bool {
+@@ -1634,2 +1637,3 @@ impl Default for UserConfig {
+             top_right_ad_visible: default_top_right_ad_visible(),
++            ldxp_top_promotion_initialized: true,
+             antigravity_dual_switch_no_restart_enabled:
+@@ -2713,2 +2717,7 @@ pub fn load_user_config() -> Result<UserConfig, String> {
+     };
++    // 随下一次正常保存写入标记，避免仅为初始化推广开关而重写整个配置。
++    if !config.ldxp_top_promotion_initialized {
++        config.top_right_ad_visible = default_top_right_ad_visible();
++        config.ldxp_top_promotion_initialized = true;
++    }
+     if !config.codex_app_native_predictions_default_on_migrated {
 diff --git a/src-tauri/src/modules/linux_updater.rs b/src-tauri/src/modules/linux_updater.rs
 --- a/src-tauri/src/modules/linux_updater.rs
 +++ b/src-tauri/src/modules/linux_updater.rs

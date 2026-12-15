@@ -257,6 +257,7 @@ jobs:
             throw "NSIS product version mismatch: $($setup[0].VersionInfo.ProductVersion)"
           }
           & 7z x $setup[0].FullName '-owindows-package-unpacked' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to extract the NSIS package' }
           $payloads = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-tools.exe')
           $sidecars = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-cliproxy.exe')
           $cli = @(Get-ChildItem windows-package-unpacked -Recurse -File -Filter 'cockpit-cli-bundled.exe')
@@ -265,7 +266,18 @@ jobs:
           if ($payloads.Count -ne 1 -or $sidecars.Count -ne $expectedSidecars) {
             throw "Expected one packaged app and $expectedSidecars legacy sidecar(s); found app=$($payloads.Count), sidecar=$($sidecars.Count)"
           }
-          foreach ($binary in (@($payloads) + @($sidecars) + @($cli))) {
+          & 7z x $msi[0].FullName '-omsi-package-unpacked' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to extract the MSI package' }
+          # WiX stores the app under an internal file ID, so use its product metadata.
+          $msiApps = @(Get-ChildItem msi-package-unpacked -Recurse -File | Where-Object {
+            $_.VersionInfo.ProductName -eq 'Cockpit Tools' -and $_.VersionInfo.ProductVersion -like "$env:EXPECTED_VERSION*"
+          })
+          if ($msiApps.Count -ne 1) { throw 'Expected one Cockpit Tools application in the MSI package' }
+          foreach ($appFile in @($payloads[0], $msiApps[0])) {
+            node scripts/release/verify_binary_update_channel.cjs $appFile.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'Packaged updater channel verification failed' }
+          }
+          foreach ($binary in (@($payloads) + @($msiApps) + @($sidecars) + @($cli))) {
             $bytes = [System.IO.File]::ReadAllBytes($binary.FullName)
             $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
             $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
@@ -438,6 +450,11 @@ jobs:
           SIDECAR="${APP}/Contents/MacOS/cockpit-cliproxy"
           test -f "${BINARY}"
           lipo "${BINARY}" -verify_arch x86_64 arm64
+          for arch in x86_64 arm64; do
+            slice="${RUNNER_TEMP}/cockpit-tools-${arch}"
+            lipo "${BINARY}" -thin "${arch}" -output "${slice}"
+            node scripts/release/verify_binary_update_channel.cjs "${slice}"
+          done
           if [[ "${EXPECT_COCKPIT_CLI}" == "true" ]]; then
             lipo "${APP}/Contents/MacOS/cockpit-cli-bundled" -verify_arch x86_64 arm64
           fi

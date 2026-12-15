@@ -3,7 +3,28 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { git, replaceLiterals, validateRepositoryPolicy, expectedTree, prepareCandidate } = require('./prepare_candidate.cjs');
+const { git, replaceLiterals, customizePromotionView, validateRepositoryPolicy, expectedTree, prepareCandidate } = require('./prepare_candidate.cjs');
+
+test('promotion defaults handle upstream layout changes and retain explicit opt-in', () => {
+  const settings = 'src/pages/SettingsPage.tsx';
+  const app = 'src/App.tsx';
+  const view = [
+    'const [other, setOther] = useState(true);',
+    'const [topRightAdVisible, setTopRightAdVisible] = useState<boolean>( true );',
+    'const nextVisible = config.top_right_ad_visible ?? true;',
+    'setTopRightAdVisible(nextVisible);',
+  ].join('\r\n');
+  const onError = '\r\ntopRightAdVisibleRef.current = true;\r\nsetTopRightAdVisible(true);';
+  for (const [file, source] of [[settings, view], [app, view + onError]]) {
+    const result = customizePromotionView(source, file);
+    assert.equal(result, source.replaceAll('true', 'false').replace('useState(false)', 'useState(true)'));
+    assert.equal(customizePromotionView(result, file), result);
+    assert.throws(() => customizePromotionView(source + source, file), /needs maintenance/);
+    assert.throws(() => customizePromotionView(source.replace('??', '||'), file), /needs maintenance/);
+  }
+  assert.throws(() => customizePromotionView(view, app), /needs maintenance/);
+  assert.throws(() => customizePromotionView(view, 'src/Other.tsx'), /Unexpected promotion view/);
+});
 
 test('central repository policy prevents official/release URL drift', () => {
   const policy = require('./customization-policy.json');

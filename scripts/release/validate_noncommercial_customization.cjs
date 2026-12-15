@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
-const { git, expectedTree } = require('./prepare_candidate.cjs');
+const { git, expectedTree, customizePromotionView } = require('./prepare_candidate.cjs');
 
 function main() {
   const root = path.resolve(__dirname, '../..');
@@ -26,6 +26,10 @@ function main() {
   const configSource = git(root, ['show', 'HEAD:src-tauri/src/modules/config.rs']);
   if (!/fn default_top_right_ad_visible\(\) -> bool \{\s+false\s+\}/m.test(configSource)) {
     throw Error('Top promotion default must remain disabled');
+  }
+  for (const file of ['src/App.tsx', 'src/pages/SettingsPage.tsx']) {
+    const view = git(root, ['show', 'HEAD:' + file]);
+    if (customizePromotionView(view, file) !== view) throw Error('Top promotion defaults enabled in ' + file);
   }
   const release=JSON.parse(git(root,['show','HEAD:src-tauri/tauri.release.conf.json']));
   if(release.build?.beforeBuildCommand !== '' || release.bundle?.createUpdaterArtifacts !== false) throw Error('Release must reuse verified frontend and isolated signing');
